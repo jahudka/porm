@@ -22,7 +22,6 @@ class Walker {
 
     /** @var array<Node\Node|string> */
     private array $stack = [];
-    private bool $skip;
 
 
     public function addVisitor(IVisitor $visitor) : void {

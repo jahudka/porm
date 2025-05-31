@@ -74,7 +74,7 @@ class BarPanel implements Tracy\IBarPanel {
 
             if ($event->hasParameters()) {
                 $src[] = '<h3>Parameters:</h3>';
-                $src[] = Tracy\Dumper::toHtml($event->getParameters(), [
+                $src[] = Tracy\Dumper::toHtml($event->parameters, [
                     Tracy\Dumper::COLLAPSE => true,
                 ]);
             }

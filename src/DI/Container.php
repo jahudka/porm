@@ -75,7 +75,7 @@ class Container {
 
 
 
-    public function __construct(array $config, ?string $cacheDir = null) {
+    public function __construct(FactoryConfiguration $config, ?string $cacheDir = null) {
         $this->factory = new Factory($config, $cacheDir);
     }
 

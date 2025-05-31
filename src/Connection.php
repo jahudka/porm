@@ -12,9 +12,13 @@ class Connection {
     private array $listeners = [];
 
 
-    private Drivers\IDriver $driver;
+    public Drivers\IDriver $driver {
+        get => $this->driver;
+    }
 
-    private Drivers\IPlatform $platform;
+    public Drivers\IPlatform $platform {
+        get => $this->platform;
+    }
 
 
     public function __construct(Drivers\IDriver $driver, Drivers\IPlatform $platform) {
@@ -27,14 +31,6 @@ class Connection {
         $this->listeners[] = $listner;
     }
 
-
-    public function getDriver() : Drivers\IDriver {
-        return $this->driver;
-    }
-
-    public function getPlatform() : Drivers\IPlatform {
-        return $this->platform;
-    }
 
     public function connect() : void {
         $this->driver->connect();
@@ -50,18 +46,14 @@ class Connection {
 
         $event = !empty($this->listeners) ? new SQL\Event($query, $parameters) : null;
 
-        if ($event) {
-            $event->start();
-        }
+        $event?->start();
 
         $result = $this->driver->query($query, $parameters);
 
         if ($event) {
             $event->end();
 
-            if ($result) {
-                $event->setResultSet($result);
-            }
+            if ($result) $event->resultSet = $result;
 
             if (preg_match('/(^|\s)(insert|delete|update|merge|replace)\s/i', $query)) {
                 $event->setAffectedRows($this->driver->getAffectedRows());
@@ -97,9 +89,7 @@ class Connection {
 
 
     private function emit(SQL\Event $event) : void {
-        foreach ($this->listeners as $listener) {
-            call_user_func($listener, $event);
-        }
+        foreach ($this->listeners as $listener) $listener($event);
     }
 
 

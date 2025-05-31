@@ -7,6 +7,7 @@ namespace PORM;
 use PORM\Exceptions\InvalidQueryException;
 use PORM\Metadata\Entity;
 use PORM\SQL\AST\Node as AST;
+use PORM\SQL\Expression;
 
 
 class QueryBuilder {
@@ -21,7 +22,7 @@ class QueryBuilder {
 
 
     /**
-     * @var string[]|null
+     * @var string[]|Expression[]|null
      */
     private ?array $fields = null;
 
@@ -51,7 +52,7 @@ class QueryBuilder {
 
 
     /**
-     * @param string[] $fields
+     * @param string[]|Expression[] $fields
      * @return $this
      */
     public function select(array $fields) : self {

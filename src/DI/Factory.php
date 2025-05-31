@@ -47,8 +47,8 @@ class Factory {
             $options['driver'] = $options['platform'];
         }
 
+        $driver = $options['driver'];
         if (is_string($options['driver'])) {
-            $driver = $options['driver'];
             unset($options['driver'], $options['platform']);
 
             if (!class_exists($driver) && class_exists($tmp = 'PORM\\Drivers\\' . ucfirst($driver) . '\\Driver')) {
@@ -56,8 +56,6 @@ class Factory {
             }
 
             $driver = new $driver($options);
-        } else {
-            $driver = $options['driver'];
         }
 
         if ($driver instanceof Drivers\IDriver) {
@@ -70,16 +68,14 @@ class Factory {
     public function createPlatform(): Drivers\IPlatform {
         $options = $this->config->connection;
 
+        $platform = $options['platform'];
         if (is_string($options['platform'])) {
-            $platform = $options['platform'];
 
             if (!class_exists($platform) && class_exists($tmp = 'PORM\\Drivers\\' . ucfirst($platform) . '\\Platform')) {
                 $platform = $tmp;
             }
 
             $platform = new $platform();
-        } else {
-            $platform = $options['platform'];
         }
 
         if ($platform instanceof Drivers\IPlatform) {
@@ -168,7 +164,7 @@ class Factory {
     }
 
     public function createASTBuilder(Metadata\Provider $provider, SQL\AST\Parser $parser, Drivers\IPlatform $platform): SQL\AST\Builder {
-        return new SQL\AST\Builder($provider, $parser, $platform);
+        return new SQL\AST\Builder($parser);
     }
 
     public function createMigrationResolver(Drivers\IDriver $driver, Drivers\IPlatform $platform): Migrations\Resolver {

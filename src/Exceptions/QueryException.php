@@ -12,7 +12,7 @@ class QueryException extends DriverException {
     private ?array $parameters;
 
 
-    public function __construct(string $message = "", int $code = 0, ?string $query = null, ?array $parameters = null, \Throwable $previous = null) {
+    public function __construct(string $message = "", int $code = 0, ?string $query = null, ?array $parameters = null, ?\Throwable $previous = null) {
         parent::__construct($message, $code, $previous);
         $this->query = $query;
         $this->parameters = $parameters;

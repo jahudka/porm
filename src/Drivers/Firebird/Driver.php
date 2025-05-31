@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PORM\Drivers\Firebird;
 
+use Nette\NotImplementedException;
 use PDO;
 use PDOException;
 use PORM\Exceptions\ConnectionException;
@@ -18,11 +19,11 @@ use PORM\SQL\ResultSet;
 
 class Driver implements IDriver {
 
-    public const DEFAULTS = [
+    public const array DEFAULTS = [
         'database' => null,
         'username' => null,
         'password' => null,
-        'charset' => 'utf8',
+        'charset' => 'UTF-8',
         'buffers' => 0,
         'lazy' => true,
     ];
@@ -32,20 +33,16 @@ class Driver implements IDriver {
     private array $options;
 
     private ?PDO $connection = null;
-
-    /** @var resource */
-    private $transaction;
-
-    /** @var int */
     private int $transactionDepth = 0;
 
+    private ?int $affectedRows;
 
     public function __construct(array $options) {
         $this->options = $options + static::DEFAULTS;
 
-        if (empty($this->options['lazy'])) {
+        if(empty($this->options['lazy'])) try{
             $this->connect();
-        }
+        } catch (ConnectionException $e){}
     }
 
     public function isConnected(): bool {
@@ -56,16 +53,16 @@ class Driver implements IDriver {
      * @throws ConnectionException
      */
     public function connect(): void {
-        if (!$this->connection) {
+        if(!$this->connection) {
             try {
-                $this->connection = PDO::connect(
-                    "firebird:dbname=localhost:{$this->options['database']};charset={$this->options['charset']}",
+                $this->connection = new PDO(
+                    "firebird:dbname={$this->options['database']};charset={$this->options['charset']}",
                     $this->options['username'],
                     $this->options['password'],
 //                $this->options['buffers']
                 );
-            } catch (PDOException $e) {
-                throw new ConnectionException($this->connection->errorInfo()[2], $connection->errorInfo()[1]);
+            } catch(PDOException $e) {
+                throw new ConnectionException($e->getMessage(), $e->getCode());
             }
         }
     }
@@ -75,102 +72,122 @@ class Driver implements IDriver {
     }
 
     public function getLastGeneratedValue(string $name): int {
-        return (int)fbird_gen_id($name, 0, $this->connection);
+        throw new NotImplementedException("getLastGeneratedValue() not implemented yet");
+//        return (int)fbird_gen_id($name, 0, $this->connection);
     }
 
 
+    /**
+     * @throws ConnectionException
+     * @throws QueryException
+     */
     public function query(string $query, ?array $parameters = null): ?ResultSet {
         $this->connect();
 
-        if (empty($parameters)) {
-            $result = $this->connection->query($query);
+        $stmt = null;
+        if(empty($parameters)) {
+            $stmt = $this->connection->query($query, PDO::FETCH_ASSOC);
         } else {
             $stmt = $this->connection->prepare($query);
 
-            if ($stmt === false) {
+            if($stmt === false) {
                 throw $this->createQueryException($query, $parameters);
             }
 
-            $result = $stmt->execute($parameters);
-            $stmt = null;
+            $stmt->execute($parameters);
         }
 
-        if ($result === false) {
+        if($stmt === false) {
             throw $this->createQueryException($query, $parameters);
         } else {
-            return new ResultSet($this, $result);
+            $this->affectedRows = $stmt->rowCount();
+            return new ResultSet($this, $stmt);
         }
     }
 
-    public function getAffectedRows(): int {
-        return fbird_affected_rows($this->connection);
+    public function getAffectedRows(?\PDOStatement $resource = null): int {
+        if($resource) return $resource->rowCount();
+        else return $this->affectedRows ?? 0;
     }
 
-    public function fetchRow($resource): ?array {
-        $result = @fbird_fetch_assoc($resource, fbird_TEXT);
+    /**
+     * @throws DriverException
+     */
+    public function fetchRow(\PDOStatement $resource): ?array {
+        $result = $resource->fetch(PDO::FETCH_ASSOC);
 
-        if ($code = fbird_errcode()) {
-            throw new DriverException(fbird_errmsg(), $code);
-        } else {
-            return $result === false ? null : $result;
-        }
+        // TODO: FIX RETRIEVAL OF NOTHING
+//        if($result === false) {
+//            throw new DriverException($this->connection->errorInfo()[2], $this->connection->errorInfo()[1]);
+//        }
+
+        return $result ?: null;
     }
 
-    public function freeResult($resource): void {
-        fbird_free_result($resource);
+    public function freeResult(\PDOStatement $resource): void {
+        $resource = null;
     }
 
 
     public function inTransaction(): bool {
-        return $this->transactionDepth > 0;
+        return $this->connection->inTransaction();
     }
 
+    /**
+     * @throws ConnectionException
+     * @throws QueryException
+     */
     public function beginTransaction(): void {
         $this->connect();
 
-        if ($this->inTransaction()) {
+        if($this->inTransaction()) {
             $this->query(sprintf('SAVEPOINT PORM_%d', $this->transactionDepth));
         } else {
-            $this->transaction = fbird_trans($this->connection);
+            $this->connection->beginTransaction();
         }
 
         $this->transactionDepth++;
     }
 
+    /**
+     * @throws DriverException
+     */
     public function commit(): void {
-        if (!$this->inTransaction()) {
+        if(!$this->inTransaction()) {
             throw new DriverException("No active transaction to commit");
-        } else if (--$this->transactionDepth === 0) {
-            if (!fbird_commit($this->transaction)) {
+        } else if(--$this->transactionDepth === 0) {
+            if(!$this->connection->commit()) {
                 throw new DriverException("Unable to commit transaction");
             }
-
-            $this->transaction = null;
         }
     }
 
+    /**
+     * @throws DriverException
+     * @throws ConnectionException
+     * @throws QueryException
+     */
     public function rollback(): void {
-        if (!$this->inTransaction()) {
+        if(!$this->inTransaction()) {
             throw new DriverException("No active transaction to roll back");
-        } else if ($this->transactionDepth > 1) {
+        } else if($this->transactionDepth > 1) {
             $this->query(sprintf('ROLLBACK TO SAVEPOINT PORM_%d', --$this->transactionDepth));
         } else {
-            if (!fbird_rollback($this->transaction)) {
+            if(!$this->connection->rollBack()) {
                 throw new DriverException("Unable to roll back transaction");
             }
 
-            $this->transaction = null;
             $this->transactionDepth = 0;
         }
     }
 
 
     private function createQueryException(string $query, ?array $parameters = null): QueryException {
-        $msg = fbird_errmsg();
-        $code = fbird_errcode() ?: -1;
+        $msg = $this->connection->errorInfo()[2];
+        $code = $this->connection->errorInfo()[1] ?: -1;
 
-        if (!$msg) {
-            if ($err = error_get_last()) {
+        if(!$msg) {
+            if($err = error_get_last()) {
                 error_clear_last();
                 $msg = $err['message'];
             } else {
@@ -178,9 +195,9 @@ class Driver implements IDriver {
             }
         }
 
-        if (preg_match('~violation of (.+?) constraint~i', $msg, $m)) {
+        if(preg_match('~violation of (.+?) constraint~i', $msg, $m)) {
             $class = lcfirst($m[1]) === 'f' ? ForeignKeyConstraintViolationException::class : UniqueConstraintViolationException::class;
-        } else if (preg_match('~validation error for column~i', $msg)) {
+        } else if(preg_match('~validation error for column~i', $msg)) {
             $class = ConstraintViolationException::class;
         } else {
             $class = QueryException::class;

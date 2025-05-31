@@ -11,15 +11,10 @@ use PORM\Exceptions\InvalidQueryException;
 
 
 class Builder {
-    private Provider $metadataProvider;
-    private Parser $parser;
-    private IPlatform $platform;
 
-    public function __construct(Provider $metadataProvider, Parser $parser, IPlatform $platform) {
-        $this->metadataProvider = $metadataProvider;
-        $this->parser = $parser;
-        $this->platform = $platform;
-    }
+    public function __construct(
+        private readonly Parser $parser
+    ) {}
 
 
     public function buildSelectQuery(?string $from = null, ?string $alias = null, ?array $fields = null, ?array $where = null, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): Node\SelectQuery {

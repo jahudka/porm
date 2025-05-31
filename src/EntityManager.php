@@ -118,8 +118,8 @@ class EntityManager {
 
         try {
             if ($new) {
-                $driver = $this->connection->getDriver();
-                $platform = $this->connection->getPlatform();
+                $driver = $this->connection->driver;
+                $platform = $this->connection->platform;
 
                 if ($meta->hasGeneratedProperty()) {
                     $genProp = $meta->getGeneratedProperty();

@@ -10,11 +10,11 @@
         "php": ">=8.4",
         "ext-zend-opcache": "*",
         "nette/tokenizer": ">=3.1.1",
-        "nette/php-generator": ">=4.1.8"
+        "nette/php-generator": ">=4.1.8",
+        "ext-pdo_firebird": "*",
+        "ext-pdo": "*"
     },
     "require-dev": {
-        "ext-pdo": "*",
-        "ext-pdo_firebird": "*",
         "nette/di": ">=3.2.4",
         "tracy/tracy": ">=2.10.10",
         "nette/robot-loader": ">=4.0.3",
