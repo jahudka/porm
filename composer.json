@@ -4,6 +4,8 @@
     "license": "MIT",
     "description": "Yet another PHP ORM",
     "version": "0.1.0",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
     "require": {
         "php": ">=8.4",
         "ext-zend-opcache": "*",

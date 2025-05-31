@@ -1,6 +1,6 @@
 # PORM - Yet Another&trade; PHP ORM
 
-**The goal of this fork is to push PORM to PHP 8.2 compatibility. Nothing more.** But I might add *some* documentation.
+**The goal of this fork is to push PORM to PHP 8.4 compatibility. Nothing more.** But I might add *some* documentation.
 
 PORM exists for one reason and one reason only: I'm *very much* used to working with a high-level OO library
 when programming sh*t, but recently I started working on a project which was backed by a Firebird database
