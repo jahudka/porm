@@ -171,7 +171,7 @@ class Lookup implements \IteratorAggregate, \ArrayAccess, \Countable {
             throw new NoResultException();
         }
 
-        return reset($this->result);
+        return reset($this->result) ?: null;
     }
 
 

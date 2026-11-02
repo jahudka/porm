@@ -65,7 +65,7 @@ class Mapper {
         $data = [];
 
         foreach ($properties as $prop) {
-            $data[$prop] = $meta->getReflection($prop)->getValue($entity);
+            $data[$prop] = $meta->getReflection($prop)->isInitialized($entity) ? $meta->getReflection($prop)->getValue($entity) : null;
         }
 
         return $data;

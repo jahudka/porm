@@ -7,10 +7,10 @@ namespace PORM\SQL;
 
 class Event {
 
-    private ?float $startTime;
-    private ?float $endTime;
-    
-    private ?int $affectedRows;
+    private ?float $startTime = null;
+    private ?float $endTime = null;
+
+    private ?int $affectedRows = null;
 
     public ResultSet $resultSet {
         set(ResultSet $value) => $this->resultSet = $value;

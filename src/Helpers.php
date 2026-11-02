@@ -12,7 +12,7 @@ class Helpers {
         $data = [];
 
         foreach ($entities as $entity) {
-            $data[] = $reflection->getValue($entity);
+            $data[] = $reflection->isInitialized($entity) ? $reflection->getValue($entity) : null;
         }
 
         return $unique ? array_unique(array_filter($data)) : $data;
