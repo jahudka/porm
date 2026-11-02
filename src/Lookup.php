@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PORM;
 
+use PORM\Exceptions\InvalidQueryException;
 use PORM\Exceptions\NoResultException;
 
 
@@ -175,9 +176,13 @@ class Lookup implements \IteratorAggregate, \ArrayAccess, \Countable {
     }
 
 
+    /**
+     * @throws InvalidQueryException
+     * @throws \Exception
+     */
     private function loadResult(bool $eager = false): void {
         if ($this->result === null) {
-            $this->result = $this->manager->execute($this->queryBuilder->getQuery(), $this->metadata);
+            $this->result = $this->manager->execute($this->queryBuilder->getQuery(), $this->metadata)->getIterator();
 
             if ($this->relations) {
                 $this->ensureArrayResult();
