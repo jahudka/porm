@@ -12,7 +12,9 @@
         "nette/tokenizer": ">=3.1.1",
         "nette/php-generator": ">=4.1.8",
         "ext-pdo_firebird": "*",
-        "ext-pdo": "*"
+        "ext-pdo": "*",
+        "ext-xdebug": "*",
+        "ext-fileinfo": "*"
     },
     "require-dev": {
         "nette/di": ">=3.2.4",

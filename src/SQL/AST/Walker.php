@@ -12,9 +12,8 @@ class Walker {
 
     /** @var \SplObjectStorage|Context[] */
     private \SplObjectStorage|array $contexts;
-
+    private bool $skip = false;
     private int $depth = -1;
-
     private Node\Node|null $replacement = null;
 
     /** @var string[] */
@@ -87,31 +86,33 @@ class Walker {
             }
         }
 
-        foreach ($node->getTraversableProperties() as $property => $array) {
-            array_unshift($this->properties, $property);
+        if(!$this->skip){
+            foreach ($node->getTraversableProperties() as $property => $array) {
+                array_unshift($this->properties, $property);
 
-            if ($array) {
-                foreach ($node->$property as & $value) {
-                    while ($replacement = $this->visit($value, $visitors, $contexts)) {
-                        $value = $replacement;
+                if ($array) {
+                    foreach ($node->$property as & $value) {
+                        while ($replacement = $this->visit($value, $visitors, $contexts)) {
+                            $value = $replacement;
+                        }
+                    }
+                } else if ($node->$property) {
+                    while ($replacement = $this->visit($node->$property, $visitors, $contexts)) {
+                        $node->$property = $replacement;
                     }
                 }
-            } else if ($node->$property) {
-                while ($replacement = $this->visit($node->$property, $visitors, $contexts)) {
-                    $node->$property = $replacement;
-                }
+
+                array_shift($this->properties);
             }
 
-            array_shift($this->properties);
-        }
+            foreach ($leave as $visitor) {
+                $visitor->leave($node, $contexts[$visitor]);
 
-        foreach ($leave as $visitor) {
-            $visitor->leave($node, $contexts[$visitor]);
-
-            if ($this->replacement) {
-                array_pop($this->stack);
-                $this->depth--;
-                return $this->replacement;
+                if ($this->replacement) {
+                    array_pop($this->stack);
+                    $this->depth--;
+                    return $this->replacement;
+                }
             }
         }
 
