@@ -126,7 +126,7 @@ class PORMExtension extends CompilerExtension {
 
         if (class_exists(Application::class) && ($application = $builder->getByType(Application::class))) {
             $builder->getDefinition($application)
-                ->addSetup('add', [new Statement($this->prefix('@factory::createRunMigrationsCommand'))]);
+                ->addSetup('addCommand', [new Statement($this->prefix('@factory::createRunMigrationsCommand'))]);
         }
 
         $this->registerEventListeners($builder);
