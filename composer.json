@@ -13,10 +13,10 @@
         "nette/php-generator": ">=4.1.8",
         "ext-pdo_firebird": "*",
         "ext-pdo": "*",
-        "ext-xdebug": "*",
         "ext-fileinfo": "*"
     },
     "require-dev": {
+        "ext-xdebug": "*",
         "nette/di": ">=3.2.4",
         "tracy/tracy": ">=2.10.10",
         "nette/robot-loader": ">=4.0.3",
