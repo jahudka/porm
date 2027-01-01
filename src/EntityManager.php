@@ -575,9 +575,9 @@ class EntityManager {
             $id = $iprop->getValue($entity);
 
             if ($collection) {
-                $rprop->getValue($entity)->merge($map[$id] ?? []);
+                $rprop->getValue($entity)->merge($map[$id ?? ''] ?? []);
             } else {
-                $rprop->setValue($entity, $map[$id] ?? null);
+                $rprop->setValue($entity, $map[$id ?? ''] ?? null);
             }
         }
 

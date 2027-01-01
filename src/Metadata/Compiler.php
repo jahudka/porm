@@ -74,7 +74,7 @@ class Compiler {
             }
         }
 
-        return array_map(\Closure::fromCallable([$this, 'createMeta']), $this->meta);
+        return array_map($this->createMeta(...), $this->meta);
     }
 
 
@@ -99,7 +99,7 @@ class Compiler {
      * @return array
      */
     public function getAnnotations(\ReflectionClass|\ReflectionProperty $reflector) : array {
-        if (!$this->annotations->contains($reflector)) {
+        if (!$this->annotations->offsetExists($reflector)) {
             $this->annotations[$reflector] = AnnotationParser::parse($reflector->getDocComment() ?: null);
         }
 
