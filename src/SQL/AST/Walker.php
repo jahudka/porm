@@ -8,27 +8,19 @@ namespace PORM\SQL\AST;
 class Walker {
 
     /** @var IVisitor[][] */
-    private $visitors = [];
+    private array $visitors = [];
 
     /** @var \SplObjectStorage|Context[] */
-    private $contexts;
-
-    /** @var int */
-    private $depth = -1;
-
-    /** @var bool */
-    private $skip = false;
-
-    /** @var Node\Node|null */
-    private $replacement = null;
+    private \SplObjectStorage|array $contexts;
+    private bool $skip = false;
+    private int $depth = -1;
+    private Node\Node|null $replacement = null;
 
     /** @var string[] */
-    private $properties = [];
+    private array $properties = [];
 
     /** @var array<Node\Node|string> */
-    private $stack = [];
-
-
+    private array $stack = [];
 
 
     public function addVisitor(IVisitor $visitor) : void {
@@ -46,7 +38,7 @@ class Walker {
         }
     }
 
-    public function apply(Node\Node $root, IVisitor ... $visitors) : void {
+    public function apply(Node\Node $root, IVisitor ...$visitors) : void {
         $contexts = new \SplObjectStorage();
         $map = [];
 
@@ -94,7 +86,7 @@ class Walker {
             }
         }
 
-        if (!$this->skip) {
+        if(!$this->skip){
             foreach ($node->getTraversableProperties() as $property => $array) {
                 array_unshift($this->properties, $property);
 
@@ -216,6 +208,4 @@ class Walker {
     public function getRootType() : ?string {
         return $this->stack[0][0] ?? null;
     }
-
-
 }

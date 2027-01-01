@@ -12,14 +12,9 @@ use Tracy;
 class BarPanel implements Tracy\IBarPanel {
 
     /** @var Event[] */
-    private $events = [];
-
-
-    /** @var string */
-    private $pormPath = null;
-
-    /** @var int */
-    private $pormPathLen = null;
+    private array $events = [];
+    private ?string $pormPath = null;
+    private ?int $pormPathLen = null;
 
 
     public function logEvent(Event $event) : void {
@@ -79,7 +74,7 @@ class BarPanel implements Tracy\IBarPanel {
 
             if ($event->hasParameters()) {
                 $src[] = '<h3>Parameters:</h3>';
-                $src[] = Tracy\Dumper::toHtml($event->getParameters(), [
+                $src[] = Tracy\Dumper::toHtml($event->parameters, [
                     Tracy\Dumper::COLLAPSE => true,
                 ]);
             }

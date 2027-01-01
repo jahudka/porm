@@ -4,38 +4,43 @@ declare(strict_types=1);
 
 namespace PORM;
 
+use PORM\Exceptions\InvalidQueryException;
 use PORM\Metadata\Entity;
 use PORM\SQL\AST\Node as AST;
+use PORM\SQL\Expression;
 
 
 class QueryBuilder {
 
-    private $translator;
+    private SQL\Translator $translator;
 
-    private $astBuilder;
+    private SQL\AST\Builder $astBuilder;
 
-    /** @var Entity|QueryBuilder|string */
-    private $from = null;
+    private string|null|QueryBuilder|Entity $from;
 
-    private $alias;
+    private ?string $alias;
 
-    private $fields = null;
 
-    private $join = [];
+    /**
+     * @var string[]|Expression[]|null
+     */
+    private ?array $fields = null;
 
-    private $where = null;
+    private array $join = [];
 
-    private $groupBy = [];
+    private ?array $where = null;
 
-    private $having = null;
+    private array $groupBy = [];
 
-    private $orderBy = null;
+    private ?array $having = null;
 
-    private $limit = null;
+    private ?array $orderBy = null;
 
-    private $offset = null;
+    private ?int $limit = null;
 
-    private $union = [];
+    private ?int $offset = null;
+
+    private array $union = [];
 
 
     public function __construct(SQL\Translator $translator, SQL\AST\Builder $astBuilder, ?Metadata\Entity $entity = null, ?string $alias = null) {
@@ -46,6 +51,10 @@ class QueryBuilder {
     }
 
 
+    /**
+     * @param string[]|Expression[] $fields
+     * @return $this
+     */
     public function select(array $fields) : self {
         $this->fields = $fields;
         return $this;
@@ -128,17 +137,26 @@ class QueryBuilder {
         return $this;
     }
 
+    /**
+     * @throws InvalidQueryException
+     */
     public function union(QueryBuilder $builder) : self {
         $this->union[] = new AST\UnionClause($builder->getAST());
         return $this;
     }
 
+    /**
+     * @throws InvalidQueryException
+     */
     public function unionAll(QueryBuilder $builder) : self {
         $this->union[] = new AST\UnionClause($builder->getAST(), true);
         return $this;
     }
 
 
+    /**
+     * @throws InvalidQueryException
+     */
     public function getAST() : AST\SelectQuery {
         $query = new AST\SelectQuery();
 
@@ -185,6 +203,9 @@ class QueryBuilder {
     }
 
 
+    /**
+     * @throws InvalidQueryException
+     */
     public function getQuery() : SQL\Query {
         return $this->translator->compile($this->getAST());
     }

@@ -7,23 +7,24 @@ namespace PORM\SQL;
 
 class Event {
 
-    private $query;
+    private ?float $startTime = null;
+    private ?float $endTime = null;
 
-    private $parameters;
+    private ?int $affectedRows = null;
 
-    private $startTime;
-
-    private $endTime;
-
-    /** @var ResultSet */
-    private $resultSet;
-
-    private $affectedRows;
+    public ResultSet $resultSet {
+        set(ResultSet $value) => $this->resultSet = $value;
+    }
 
 
-    public function __construct(string $query, ?array $parameters = null) {
-        $this->query = $query;
-        $this->parameters = $parameters;
+    public $file;
+    public $line;
+
+
+    public function __construct(
+        private readonly string $query,
+        public readonly ?array $parameters = null
+    ) {
     }
 
 
@@ -33,10 +34,6 @@ class Event {
 
     public function end() : void {
         $this->endTime = microtime(true);
-    }
-
-    public function setResultSet(ResultSet $resultSet) : void {
-        $this->resultSet = $resultSet;
     }
 
     public function setAffectedRows(int $affectedRows) : void {
@@ -52,13 +49,9 @@ class Event {
         return !empty($this->parameters);
     }
 
-    public function getParameters() : ?array {
-        return $this->parameters;
-    }
-
     public function getDuration() : ?float {
         $queryDuration = isset($this->startTime, $this->endTime) ? $this->endTime - $this->startTime : null;
-        $fetchDuration = $this->resultSet ? $this->resultSet->getFetchDuration() : null;
+        $fetchDuration = $this->resultSet?->getFetchDuration();
         return isset($queryDuration) || isset($fetchDuration) ? ($queryDuration ?? 0) + ($fetchDuration ?? 0) : null;
     }
 
@@ -67,6 +60,6 @@ class Event {
     }
 
     public function getFetchedRows() : ?int {
-        return $this->resultSet ? $this->resultSet->getFetchedRows() : null;
+        return $this->resultSet->fetchedRows;
     }
 }

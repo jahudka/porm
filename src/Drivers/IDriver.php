@@ -19,11 +19,11 @@ interface IDriver {
 
     public function query(string $query, ?array $parameters = null) : ?ResultSet;
 
-    public function getAffectedRows() : int;
+    public function getAffectedRows(?\PDOStatement $resource) : int;
 
-    public function fetchRow($resource) : ?array;
+    public function fetchRow(\PDOStatement $resource) : ?array;
 
-    public function freeResult($resource) : void;
+    public function freeResult(\PDOStatement $resource) : void;
 
     public function inTransaction() : bool;
 

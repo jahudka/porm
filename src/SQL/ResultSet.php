@@ -9,25 +9,28 @@ use PORM\Exception;
 
 
 class ResultSet implements \IteratorAggregate {
+    /**
+     * @var callable[]
+     */
+    private array $processors = [];
 
-    private $driver;
+    public int $fetchedRows = 0 {
+        get => $this->fetchedRows;
+    }
 
-    private $resource;
+    private ?float $fetchStartTime = null;
 
-    private $processors = [];
+    private ?float $fetchEndTime = null;
 
-    private $fetchedRows = 0;
+    private ?string $resultId = null;
 
-    private $fetchStartTime = null;
-
-    private $fetchEndTime = null;
-
-    /** @var string */
-    private $resultId = null;
+    private ?\PDOStatement $resource;
 
 
-    public function __construct(IDriver $driver, $resource) {
-        $this->driver = $driver;
+    public function __construct(
+        private readonly IDriver $driver,
+        \PDOStatement $resource
+    ) {
         $this->resource = $resource;
     }
 
@@ -37,6 +40,9 @@ class ResultSet implements \IteratorAggregate {
     }
 
 
+    /**
+     * @throws Exception
+     */
     public function fetch() {
         $this->assertResourceNotFreed();
 
@@ -61,13 +67,12 @@ class ResultSet implements \IteratorAggregate {
         return $row;
     }
 
+    /**
+     * @throws Exception
+     */
     public function fetchSingle() {
         $row = $this->fetch();
         return $row !== null ? reset($row) : null;
-    }
-
-    public function getFetchedRows() : int {
-        return $this->fetchedRows;
     }
 
     public function getFetchDuration() : ?float {
@@ -97,18 +102,19 @@ class ResultSet implements \IteratorAggregate {
         }
     }
 
-
     private function getResultId() : string {
         return $this->resultId ?? $this->resultId = spl_object_hash($this);
     }
 
 
+    /**
+     * @throws Exception
+     */
     private function assertResourceNotFreed() : void {
         if ($this->resource === null) {
             throw new Exception("Result set has already been freed");
         }
     }
-
 
     public function __destruct() {
         $this->free();

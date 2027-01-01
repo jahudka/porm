@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PORM\Drivers\Firebird;
 
+use Nette\NotImplementedException;
+use PDO;
+use PDOException;
 use PORM\Exceptions\ConnectionException;
 use PORM\Exceptions\ConstraintViolationException;
 use PORM\Exceptions\DriverException;
@@ -16,164 +19,175 @@ use PORM\SQL\ResultSet;
 
 class Driver implements IDriver {
 
-    public const DEFAULTS = [
+    public const array DEFAULTS = [
         'database' => null,
         'username' => null,
         'password' => null,
-        'charset' => 'utf8',
+        'charset' => 'UTF-8',
         'buffers' => 0,
         'lazy' => true,
     ];
 
 
     /** @var array */
-    private $options;
+    private array $options;
 
-    /** @var resource */
-    private $connection;
+    private ?PDO $connection = null;
+    private int $transactionDepth = 0;
 
-    /** @var resource */
-    private $transaction;
-
-    /** @var int */
-    private $transactionDepth = 0;
-
+    private ?int $affectedRows;
 
     public function __construct(array $options) {
         $this->options = $options + static::DEFAULTS;
 
-        if (empty($this->options['lazy'])) {
+        if(empty($this->options['lazy'])) try{
             $this->connect();
-        }
+        } catch (ConnectionException $e){}
     }
 
-    public function isConnected() : bool {
-        return is_resource($this->connection);
+    public function isConnected(): bool {
+        return $this->connection instanceof PDO;
     }
 
-    public function connect() : void {
-        if (!$this->connection) {
-            $connection = @ibase_connect(
-                $this->options['database'],
-                $this->options['username'],
-                $this->options['password'],
-                $this->options['charset'],
-                $this->options['buffers']
-            );
-
-            if (!is_resource($connection)) {
-                throw new ConnectionException(ibase_errmsg(), ibase_errcode());
-            } else {
-                $this->connection = $connection;
+    /**
+     * @throws ConnectionException
+     */
+    public function connect(): void {
+        if(!$this->connection) {
+            try {
+                $this->connection = new PDO(
+                    "firebird:dbname={$this->options['database']};charset={$this->options['charset']}",
+                    $this->options['username'],
+                    $this->options['password'],
+//                $this->options['buffers']
+                );
+            } catch(PDOException $e) {
+                throw new ConnectionException($e->getMessage(), $e->getCode());
             }
         }
     }
 
-    public function disconnect() : void {
-        if ($this->connection) {
-            ibase_close($this->connection);
-            $this->connection = null;
-        }
+    public function disconnect(): void {
+        $this->connection = null;
     }
 
-    public function getLastGeneratedValue(string $name) : int {
-        return (int) ibase_gen_id($name, 0, $this->connection);
+    public function getLastGeneratedValue(string $name): int {
+        throw new NotImplementedException("getLastGeneratedValue() not implemented yet");
+//        return (int)fbird_gen_id($name, 0, $this->connection);
     }
 
 
-    public function query(string $query, ?array $parameters = null) : ?ResultSet {
+    /**
+     * @throws ConnectionException
+     * @throws QueryException
+     */
+    public function query(string $query, ?array $parameters = null): ?ResultSet {
         $this->connect();
 
-        if (empty($parameters)) {
-            $result = @ibase_query($this->connection, $query);
+        $stmt = null;
+        if(empty($parameters)) {
+            $stmt = $this->connection->query($query, PDO::FETCH_ASSOC);
         } else {
-            $stmt = @ibase_prepare($query);
+            $stmt = $this->connection->prepare($query);
 
-            if ($stmt === false) {
+            if($stmt === false) {
                 throw $this->createQueryException($query, $parameters);
             }
 
-            $result = @ibase_execute($stmt, ... $parameters);
-            ibase_free_query($stmt);
+            $stmt->execute($parameters);
         }
 
-        if ($result === false) {
+        if($stmt === false) {
             throw $this->createQueryException($query, $parameters);
         } else {
-            return is_resource($result) ? new ResultSet($this, $result) : null;
+            $this->affectedRows = $stmt->rowCount();
+            return new ResultSet($this, $stmt);
         }
     }
 
-    public function getAffectedRows() : int {
-        return ibase_affected_rows($this->connection);
+    public function getAffectedRows(?\PDOStatement $resource = null): int {
+        if($resource) return $resource->rowCount();
+        else return $this->affectedRows ?? 0;
     }
 
-    public function fetchRow($resource) : ?array {
-        $result = @ibase_fetch_assoc($resource, IBASE_TEXT);
+    /**
+     * @throws DriverException
+     */
+    public function fetchRow(\PDOStatement $resource): ?array {
+        $result = $resource->fetch(PDO::FETCH_ASSOC);
 
-        if ($code = ibase_errcode()) {
-            throw new DriverException(ibase_errmsg(), $code);
-        } else {
-            return $result === false ? null : $result;
-        }
+        // TODO: FIX RETRIEVAL OF NOTHING
+//        if($result === false) {
+//            throw new DriverException($this->connection->errorInfo()[2], $this->connection->errorInfo()[1]);
+//        }
+
+        return $result ?: null;
     }
 
-    public function freeResult($resource) : void {
-        ibase_free_result($resource);
+    public function freeResult(\PDOStatement $resource): void {
+        $resource = null;
     }
 
 
-    public function inTransaction() : bool {
-        return $this->transactionDepth > 0;
+    public function inTransaction(): bool {
+        return $this->connection->inTransaction();
     }
 
-    public function beginTransaction() : void {
+    /**
+     * @throws ConnectionException
+     * @throws QueryException
+     */
+    public function beginTransaction(): void {
         $this->connect();
 
-        if ($this->inTransaction()) {
+        if($this->inTransaction()) {
             $this->query(sprintf('SAVEPOINT PORM_%d', $this->transactionDepth));
         } else {
-            $this->transaction = ibase_trans($this->connection);
+            $this->connection->beginTransaction();
         }
 
         $this->transactionDepth++;
     }
 
-    public function commit() : void {
-        if (!$this->inTransaction()) {
+    /**
+     * @throws DriverException
+     */
+    public function commit(): void {
+        if(!$this->inTransaction()) {
             throw new DriverException("No active transaction to commit");
-        } else if (--$this->transactionDepth === 0) {
-            if (!ibase_commit($this->transaction)) {
+        } else if(--$this->transactionDepth === 0) {
+            if(!$this->connection->commit()) {
                 throw new DriverException("Unable to commit transaction");
             }
-
-            $this->transaction = null;
         }
     }
 
-    public function rollback() : void {
-        if (!$this->inTransaction()) {
+    /**
+     * @throws DriverException
+     * @throws ConnectionException
+     * @throws QueryException
+     */
+    public function rollback(): void {
+        if(!$this->inTransaction()) {
             throw new DriverException("No active transaction to roll back");
-        } else if ($this->transactionDepth > 1) {
+        } else if($this->transactionDepth > 1) {
             $this->query(sprintf('ROLLBACK TO SAVEPOINT PORM_%d', --$this->transactionDepth));
         } else {
-            if (!ibase_rollback($this->transaction)) {
+            if(!$this->connection->rollBack()) {
                 throw new DriverException("Unable to roll back transaction");
             }
 
-            $this->transaction = null;
             $this->transactionDepth = 0;
         }
     }
 
 
+    private function createQueryException(string $query, ?array $parameters = null): QueryException {
+        $msg = $this->connection->errorInfo()[2];
+        $code = $this->connection->errorInfo()[1] ?: -1;
 
-    private function createQueryException(string $query, ?array $parameters = null) : QueryException {
-        $msg = ibase_errmsg();
-        $code = ibase_errcode() ?: -1;
-
-        if (!$msg) {
-            if ($err = error_get_last()) {
+        if(!$msg) {
+            if($err = error_get_last()) {
                 error_clear_last();
                 $msg = $err['message'];
             } else {
@@ -181,9 +195,9 @@ class Driver implements IDriver {
             }
         }
 
-        if (preg_match('~violation of (.+?) constraint~i', $msg, $m)) {
+        if(preg_match('~violation of (.+?) constraint~i', $msg, $m)) {
             $class = lcfirst($m[1]) === 'f' ? ForeignKeyConstraintViolationException::class : UniqueConstraintViolationException::class;
-        } else if (preg_match('~validation error for column~i', $msg)) {
+        } else if(preg_match('~validation error for column~i', $msg)) {
             $class = ConstraintViolationException::class;
         } else {
             $class = QueryException::class;
